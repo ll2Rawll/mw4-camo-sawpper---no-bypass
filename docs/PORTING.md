@@ -1,0 +1,112 @@
+# MW4 camo port project — integration pending
+
+Buildable C++17 code for the camo method supplied in the conversation. **This is
+not a working in-game MW4 mod.** The reusable code and offline inspector work;
+MW4 function signatures, calling conventions, object lifetimes, model layout,
+and refresh field have not been established. No game executable or disassembly
+was supplied. Steam and Xbox PC each have an explicit, unverified profile.
+
+There is no injected DLL, installed hook, live-process access, or automatic game
+detection in this project. The profile JSON files are tracking documents, not
+runtime configuration. Nothing in this project changes an installed game.
+
+## Build on Windows
+
+Install Visual Studio 2022 Build Tools with **Desktop development with C++**.
+Open its **x64 Native Tools Command Prompt**, change to the repository root, and run:
+
+```bat
+build-windows.cmd
+```
+
+This builds `build\camo_inspect.exe`, builds `build\camo_tests.exe`, and runs
+the tests. Windows compilation is provided but has not been tested on this
+Linux development machine.
+
+Alternatively, with CMake 3.16+ and a C++17 compiler:
+
+```powershell
+cmake -S . -B build -A x64
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+On Linux/macOS, run `bash build.sh`. The direct build requires no dependencies
+beyond a C++17 compiler. CMake also builds the reusable `camo_core` library.
+
+## Implemented code
+
+- `apply_camo`: writes a caller-supplied 64-bit camo address and override flag
+  to every model entry, after checking the entire buffer capacity and layout.
+  Uses byte writes instead of unaligned pointer dereferences.
+- `request_refresh`: writes a one-byte refresh flag at a supplied field offset.
+  The caller must use the correct object base and request it on the proper game
+  thread when selection changes; no forced per-frame refresh is implemented.
+- `CamoCycle`: cycles a caller-supplied list of IDs, including wraparound.
+  No MW4 camo IDs are assumed or provided.
+- Pattern parser and unique-match scanner, little-endian signed displacement
+  reader, and `E8 rel32` call-target decoder.
+- Tests for bounds, overflow counts, aliasing/alignment, unchanged surrounding
+  memory, invalid layouts, ambiguity, backward calls, and cycle wraparound.
+
+Buffer lengths and non-null checks do **not** prove arbitrary game pointers are
+valid. Callers must provide accessible memory and correct lifetimes. The API
+is single-threaded. Do not let C++ exceptions escape through a game hook.
+
+## Identify your installed builds
+
+In PowerShell, substitute the actual game executable path from your install:
+
+```powershell
+.\tools\Collect-Build.ps1 -Launcher Steam -ExecutablePath 'D:\ActualGameFolder\actual-game.exe' -OutputPath '.\steam-build.json'
+.\tools\Collect-Build.ps1 -Launcher XboxPC -ExecutablePath 'D:\ActualXboxFolder\actual-game.exe' -OutputPath '.\xbox-build.json'
+```
+
+The script reads that file's version and SHA-256 and writes a local JSON report.
+It does not upload anything or include your full installation path in the report.
+Use the game's executable, not the Steam or Xbox launcher. File version fields
+may be blank; the SHA-256 still identifies the file. `-SteamBuildId` is optional.
+The script has not been executed on Windows in this environment.
+
+## Inspect a flat image offline
+
+```text
+camo_inspect image.bin "E8 ? ? ? ? 8B 48 ?" --call
+camo_inspect image.bin "41 C6 84 24 ? ? ? ? ?" --i32 4
+```
+
+These are **illustrations using old pattern fragments**, not MW4 signatures.
+The inspector accepts a file containing a flat memory image and prints offsets
+relative to its first byte. It rejects missing or ambiguous matches. `--i32 N`
+reads the signed four-byte value at `match + N`; `--call` resolves an E8 call.
+Neither operation proves that the matched code has the intended function.
+
+Raw PE files use section file offsets that can differ from virtual offsets.
+Do not use `--call` output from a raw `.exe` as a runtime address. This program
+does not parse PE sections or acquire a process-memory image.
+
+## What is still needed for a real MW4 integration
+
+For each supported executable build, inspect the relevant code to establish:
+
+1. Camo lookup and material-override functions, exact calling conventions and
+   parameters, and a unique signature or verified module-relative address.
+2. Model record stride, camo-pointer field, override-flag field, and true array
+   bounds. The old `80/56/64` layout is used only in synthetic unit tests.
+3. Refresh field offset, correct enclosing object, its lifetime, and valid thread.
+4. Hook installation/removal and a valid original-function trampoline. Forward
+   the original arguments once even when the override is disabled or rejected.
+5. In-game checks for both builds: disabled behavior, valid/invalid camo IDs,
+   viewmodel-only targeting if desired, model/weapon changes, immediate refresh,
+   and teardown without dangling callbacks.
+
+The old post's MW3 `match + 21` and BO6 `match + 4` refer to displacement locations,
+not the displacement values or absolute refresh addresses. Those old instructions
+do not establish the MW4 offsets. A build report alone also cannot supply them;
+the relevant executable code/disassembly is required next.
+
+## Validation status
+
+Only the reusable implementation and offline CLI can be checked here. Synthetic
+tests are not evidence of compatibility with Steam or Xbox PC MW4. The project
+intentionally contains no guessed replacement MW4 signatures.
