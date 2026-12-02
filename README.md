@@ -31,6 +31,8 @@ This old example pattern is **not a verified MW4 signature**. Call resolution re
 
 ## Get the camo signatures
 
+[Steam candidate signatures and review](docs/STEAM_CANDIDATE_REVIEW.md) are now recorded. Build identity, actual refresh bytes, model layout, and the material-override prototype still need verification.
+
 Start with the [easy step-by-step guide](docs/SIGNATURE_GUIDE.md) or [watch/download the 90-second illustrated video](docs/media/signature-guide.mp4). The silent video has on-screen instructions and a [text transcript](docs/VIDEO_TRANSCRIPT.md).
 
 1. Identify your executable and collect its build report.

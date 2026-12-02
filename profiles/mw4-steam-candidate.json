@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "game": "Call of Duty: Modern Warfare 4",
+  "platform": "Steam PC x64",
+  "status": "user-supplied candidates; not verified against an executable",
+  "source": "Signatures supplied by repository owner in chat; owner identified launcher as Steam.",
+  "build": null,
+  "executableSha256": null,
+  "moduleName": null,
+  "reportedOffsetKind": "unconfirmed (RVA, VA, or file offset not yet established)",
+  "locators": {
+    "BG_Camo_GetCamo": {
+      "pattern": "89 C8 48 8D 04 80 48 C1 E0 03 48 03 05 ? ? ? ?",
+      "reportedOffset": "0xA914BC0",
+      "matchKind": "reported function location; entry not verified"
+    },
+    "BG_Camo_GetCamo_callSite": {
+      "pattern": "E8 ? ? ? ? 8B 48 20 0F B6 46",
+      "reportedOffset": "0xA9B58D1",
+      "matchKind": "E8 rel32 call site",
+      "displacementByteOffset": 1,
+      "instructionLength": 5
+    },
+    "DObjSetCamoMaterialOverride": {
+      "pattern": "48 89 5C 24 ? 48 89 6C 24 ? 56 41 56 41 57 48 83 EC 30 F2 0F 10 54 24 70",
+      "reportedOffset": "0xC0EDB40",
+      "matchKind": "reported function location; entry and prototype not verified"
+    },
+    "CgRefreshViewmodelMaterialOverride": {
+      "pattern": "41 C6 84 24 ? ? ? ? ? 41 C6 84 24 B0 00 00 00 00",
+      "reportedOffset": "0x1F90F24",
+      "matchKind": "instruction sequence, not an established object-field offset",
+      "firstInstruction": {
+        "baseRegister": "r12",
+        "displacementByteOffset": 4,
+        "displacementSize": 4,
+        "immediateByteOffset": 8,
+        "instructionLength": 9
+      },
+      "decodedFieldDisplacement": null,
+      "decodedImmediate": null,
+      "owningObject": null
+    }
+  },
+  "modelLayout": null,
+  "materialOverridePrototype": null,
+  "observedMatchCounts": null,
+  "runtimeIntegration": false,
+  "notes": [
+    "Tracking evidence only; the application does not load this file.",
+    "No values are verified for Xbox PC.",
+    "If the two lookup offsets share one virtual address space and the call directly targets the supplied function, the call bytes must be E8 EA F2 F5 FF. This is a calculated expectation, not observed bytes.",
+    "If the material override pattern is at function entry, its shown stack adjustment makes the movsd load read entry_rsp+0x28, corresponding to the fifth argument slot under standard Windows x64 ABI. The original three-argument hook is not established.",
+    "The lookup's multiply-by-40 arithmetic does not establish the DObj model-record stride.",
+    "The refresh pattern's first displacement and written value remain wildcards; the second instruction clears [r12+0xB0]."
+  ]
+}
