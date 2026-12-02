@@ -1,5 +1,8 @@
 # MW4 camo port project — integration pending
 
+New to disassembly? Start with the [beginner signature guide](SIGNATURE_GUIDE.md),
+[illustrated video](media/signature-guide.mp4), and [AI handoff prompt](AI_HANDOFF.md).
+
 Buildable C++17 code for the camo method supplied in the conversation. **This is
 not a working in-game MW4 mod.** The reusable code and offline inspector work;
 MW4 function signatures, calling conventions, object lifetimes, model layout,

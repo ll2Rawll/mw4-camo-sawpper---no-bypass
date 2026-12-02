@@ -29,9 +29,16 @@ camo_inspect image.bin "E8 ? ? ? ? 8B 48 ?" --call
 
 This old example pattern is **not a verified MW4 signature**. Call resolution requires a flat mapped-memory image; raw executable file offsets can differ from runtime offsets. The tool never attaches to a game.
 
-## Remaining work
+## Get the camo signatures
 
-`tools/Collect-Build.ps1` records an executable's version and SHA-256. Each build still needs verified function signatures, calling conventions, model layout, and refresh field from disassembly, followed by live hook integration and in-game tests. Profile JSON files track missing information; they are not loaded at runtime.
+Start with the [easy step-by-step guide](docs/SIGNATURE_GUIDE.md) or [watch/download the 90-second illustrated video](docs/media/signature-guide.mp4). The silent video has on-screen instructions and a [text transcript](docs/VIDEO_TRANSCRIPT.md).
+
+1. Identify your executable and collect its build report.
+2. Import a copy into Ghidra and analyze it.
+3. Find candidate functions, check their behavior, then derive and test unique byte patterns.
+4. Share the [evidence report](docs/SIGNATURE_REPORT.md) with a contributor or use the [copy-and-paste AI prompt](docs/AI_HANDOFF.md).
+
+No coding is needed to collect the report, but verifying a function requires code analysis. The guide explains when to hand off to someone experienced. Signatures alone are not a finished port: model layout, refresh-field evidence, runtime integration, and testing are still needed. The JSON profiles are tracking documents, not active configuration.
 
 **Validation:** 198 core checks and 7 CLI checks passed on Linux; core checks also passed AddressSanitizer/UndefinedBehaviorSanitizer. Windows compilation, PowerShell execution, and in-game compatibility remain untested. Buffer checks do not validate arbitrary game pointers.
 
