@@ -1,5 +1,6 @@
 #include "camo/core.hpp"
 
+#include <algorithm>
 #include <array>
 #include <iostream>
 #include <limits>
@@ -83,6 +84,52 @@ void override_tests() {
     rejects([&] { camo::request_refresh(models, 160); }, "Refresh outside buffer rejected");
     rejects([] { camo::request_refresh({nullptr, 0}, 0); }, "Empty refresh buffer rejected");
 }
+void payload_tests() {
+    // Report-inspired fixture only; no game compatibility claim.
+    std::array<std::byte, 162> memory;
+    memory.fill(std::byte{0xa5});
+    auto expected = memory;
+    constexpr camo::CamoPayloadLayout layout{80, 56};
+    constexpr camo::CamoPayload payload{0x1122334455667788ULL, 7, 0x0102030405060708ULL};
+    const std::array<std::byte, 24> encoded{
+        std::byte{0x88}, std::byte{0x77}, std::byte{0x66}, std::byte{0x55},
+        std::byte{0x44}, std::byte{0x33}, std::byte{0x22}, std::byte{0x11},
+        std::byte{1}, std::byte{7}, std::byte{0}, std::byte{0},
+        std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0},
+        std::byte{8}, std::byte{7}, std::byte{6}, std::byte{5},
+        std::byte{4}, std::byte{3}, std::byte{2}, std::byte{1}};
+    std::copy(encoded.begin(), encoded.end(), expected.begin() + 57);
+    std::copy(encoded.begin(), encoded.end(), expected.begin() + 137);
+    const camo::MutableBytes view{memory.data() + 1, 160};
+    // Reproduce a previously disabled entry whose other payload bytes are stale.
+    memory[65] = memory[145] = std::byte{0};
+    camo::apply_camo_payload(view, 2, layout, payload);
+    check(memory == expected, "Full payload initializes mode/extra/padding and preserves guards");
+
+    camo::apply_camo_payload(view, 1, layout, {1, 0, 0});
+    check(memory[57] == std::byte{1} && memory[65] == std::byte{1}, "Address and enable flag set");
+    check(memory[66] == std::byte{0} &&
+          std::all_of(memory.begin() + 73, memory.begin() + 81,
+                      [](std::byte b) { return b == std::byte{0}; }),
+          "Explicit zero mode/extra replace prior nonzero values");
+    check(std::equal(memory.begin() + 81, memory.end(), expected.begin() + 81),
+          "Models outside count remain untouched");
+    const auto before = memory;
+    rejects([&] { camo::apply_camo_payload(view, 3, layout, payload); }, "Short payload array rejected");
+    rejects([&] { camo::apply_camo_payload(view, std::numeric_limits<std::size_t>::max(), layout, payload); }, "Payload count overflow rejected");
+    rejects([&] { camo::apply_camo_payload(view, 1, {80, 57}, payload); }, "Cross-record payload rejected");
+    rejects([&] { camo::apply_camo_payload(view, 1, {80, std::numeric_limits<std::size_t>::max()}, payload); }, "Payload offset overflow rejected");
+    rejects([&] { camo::apply_camo_payload(view, 1, {0, 0}, payload); }, "Missing payload layout rejected");
+    rejects([&] { camo::apply_camo_payload(view, 1, layout, {0, 0, 0}); }, "Null payload address rejected");
+    rejects([&] { camo::apply_camo_payload({nullptr, 160}, 1, layout, payload); }, "Null payload array rejected");
+    camo::apply_camo_payload({nullptr, 0}, 0, layout, payload);
+    check(memory == before, "Rejected payload operations do not partially write");
+
+    std::array<std::byte, 24> exact{};
+    camo::apply_camo_payload({exact.data(), exact.size()}, 1, {24, 0}, payload);
+    check(exact == encoded, "Payload fits exactly in a single record");
+}
+
 void cycle_tests() {
     camo::CamoCycle cycle({1, 7, 19});
     check(cycle.current() == 1, "First camo");
@@ -98,6 +145,7 @@ int main() {
     try {
         pattern_tests();
         override_tests();
+        payload_tests();
         cycle_tests();
         std::cout << "Passed " << checks << " checks (synthetic buffers; no game compatibility claim).\n";
         return 0;

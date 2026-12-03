@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "game": "Call of Duty: Modern Warfare 4",
+  "platform": "Steam PC x64",
+  "status": "report-derived; not independently verified against a binary",
+  "source": {
+    "type": "user-supplied 17-page analysis PDF",
+    "sha256": "c9697deec7a032b7c923067a60088ee0f13e73eff18ab9b6b8784497b2e7911f",
+    "binaryAttached": false
+  },
+  "reportedBuild": {
+    "moduleName": "cod.exe",
+    "executableSha256": "A142B0C7F3CAF01F845E0C011DBF14F8224B612602F513966AE39278B909AD77",
+    "imageBase": "0x140000000",
+    "sizeOfImage": "0x14EA7000",
+    "peTimestamp": "0x6B0296AE",
+    "fileVersion": null,
+    "steamBuildId": null
+  },
+  "locators": {
+    "directCamoLookup": {
+      "reportedRva": "0x02B22A90",
+      "pattern": "85 C9 74 0B 3B 0D ? ? ? ? 72 09 31 C0 C3 8B 0D ? ? ? ? 48 8B 05 ? ? ? ? 89 C9 48 8B 04 C8 C3",
+      "reportedMatches": 2,
+      "usableAsUniqueLocator": false
+    },
+    "lookupCaller": {
+      "reportedRva": "0x06E8D820",
+      "pattern": "56 48 83 EC 20 48 8B 42 08 48 C1 E8 15 66 25 FF 1F 74 24 0F B7 C0 48 89 CE 89 C1 E8 ? ? ? ? 48 83 C6 10 8B 90 50 01 00 00",
+      "reportedMatches": 1,
+      "callInstructionOffset": 27,
+      "reportedCallBytes": "E8 50 52 C9 FB",
+      "reportedTargetRva": "0x02B22A90"
+    },
+    "materialOverride": {
+      "reportedRva": "0x0B0E4990",
+      "pattern": "41 57 41 56 41 54 56 57 55 53 48 83 EC 20 44 89 C3 48 89 D7 48 89 CE 48 8B 05 ? ? ? ? 80 78 28 01 75 2E 48 85 FF 74 59 85 DB 74 55 89 D8 48 C1 E0 04 48 8D 04 80 31 C9",
+      "reportedMatches": 1,
+      "reportedParameters": [
+        "DObj* in RCX",
+        "DObjModel* in RDX",
+        "int count in R8D"
+      ]
+    },
+    "perModelHelper": {
+      "reportedRva": "0x0B0E37F0"
+    },
+    "modelInitializer": {
+      "reportedRva": "0x0B0F2D20"
+    }
+  },
+  "reportedModelLayout": {
+    "stride": 80,
+    "payloadOffset": 56,
+    "payloadSize": 24,
+    "camoPointerOffset": 56,
+    "enableFlagOffset": 64,
+    "modeOffset": 65,
+    "extraValueOffset": 72
+  },
+  "verifiedRefreshField": null,
+  "verifiedCamoIds": null,
+  "runtimeIntegration": false,
+  "notes": [
+    "Evidence record only; not loaded by the program.",
+    "Reported uniqueness counts were not reproduced here.",
+    "The earlier Steam candidate addresses belong to an unidentified build and must not be mixed with this report.",
+    "Runtime refresh, object resolution, and in-game compatibility remain unresolved."
+  ]
+}

@@ -6,8 +6,9 @@ New to disassembly? Start with the [beginner signature guide](SIGNATURE_GUIDE.md
 Buildable C++17 code for the camo method supplied in the conversation. **This is
 not a working in-game MW4 mod.** The reusable code and offline inspector work;
 MW4 function signatures, calling conventions, object lifetimes, model layout,
-and refresh field have not been established. No game executable or disassembly
-was supplied. Steam and Xbox PC each have an explicit, unverified profile.
+and refresh field have not been independently established. A [Steam analysis
+report](REPORT_REVIEW_A142B0C7.md) supplies excerpts and claims, but no binary or
+IDA database was attached. Steam and Xbox PC remain unverified.
 
 There is no injected DLL, installed hook, live-process access, or automatic game
 detection in this project. The profile JSON files are tracking documents, not
@@ -39,7 +40,11 @@ beyond a C++17 compiler. CMake also builds the reusable `camo_core` library.
 
 ## Implemented code
 
-- `apply_camo`: writes a caller-supplied 64-bit camo address and override flag
+- `apply_camo_payload`: serializes the full reported 24-byte payload, including
+  caller-supplied mode and extra values and cleared reserved bytes. Requires an
+  explicit stride and payload offset; see the [report review](REPORT_REVIEW_A142B0C7.md).
+- `apply_camo`: legacy pointer/flag-only primitive, insufficient for the newly
+  reported payload. Writes a caller-supplied 64-bit camo address and override flag
   to every model entry, after checking the entire buffer capacity and layout.
   Uses byte writes instead of unaligned pointer dereferences.
 - `request_refresh`: writes a one-byte refresh flag at a supplied field offset.
@@ -95,7 +100,8 @@ For each supported executable build, inspect the relevant code to establish:
 1. Camo lookup and material-override functions, exact calling conventions and
    parameters, and a unique signature or verified module-relative address.
 2. Model record stride, camo-pointer field, override-flag field, and true array
-   bounds. The old `80/56/64` layout is used only in synthetic unit tests.
+   bounds. The report claims `80/56/64` plus fields at +65 and +72, but these
+   remain report-derived assumptions in our synthetic tests.
 3. Refresh field offset, correct enclosing object, its lifetime, and valid thread.
 4. Hook installation/removal and a valid original-function trampoline. Forward
    the original arguments once even when the override is disabled or rejected.

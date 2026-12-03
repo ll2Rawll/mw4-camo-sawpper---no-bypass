@@ -1,5 +1,6 @@
 #include "camo/core.hpp"
 
+#include <array>
 #include <cstring>
 #include <limits>
 #include <sstream>
@@ -124,6 +125,29 @@ void apply_camo(MutableBytes models, std::size_t count,
         auto* model = models.data + i * layout.stride;
         std::memcpy(model + layout.camo_offset, encoded, sizeof(encoded));
         model[layout.flag_offset] = std::byte{1};
+    }
+}
+
+void apply_camo_payload(MutableBytes models, std::size_t count,
+                        CamoPayloadLayout layout, CamoPayload payload) {
+    check_view(models.data, models.size);
+    if (layout.stride == 0) throw std::invalid_argument("Model stride is unconfigured");
+    constexpr std::size_t payload_size = 24;
+    check_range(layout.stride, layout.payload_offset, payload_size);
+    if (payload.camo_address == 0) throw std::invalid_argument("Null camo address");
+    if (count > models.size / layout.stride)
+        throw std::out_of_range("Model array is shorter than count times stride");
+
+    std::array<std::byte, payload_size> encoded{};
+    for (unsigned i = 0; i < 8; ++i) {
+        encoded[i] = static_cast<std::byte>((payload.camo_address >> (8 * i)) & 0xffU);
+        encoded[16 + i] = static_cast<std::byte>((payload.extra >> (8 * i)) & 0xffU);
+    }
+    encoded[8] = std::byte{1};
+    encoded[9] = static_cast<std::byte>(payload.mode);
+    for (std::size_t i = 0; i < count; ++i) {
+        auto* target = models.data + i * layout.stride + layout.payload_offset;
+        std::memcpy(target, encoded.data(), encoded.size());
     }
 }
 

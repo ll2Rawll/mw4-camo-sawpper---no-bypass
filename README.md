@@ -7,7 +7,7 @@ C++17 camo-port toolkit by [ll2Rawll](https://github.com/ll2Rawll), targeting fu
 ## Included
 
 - Camo-ID cycling with wraparound.
-- Model-buffer camo writes and refresh-flag writes with bounds and layout checks.
+- Complete 24-byte camo-payload writes with explicit mode/extra values, plus bounds-checked refresh writes.
 - Offline signature scanning that rejects missing or ambiguous matches, plus signed displacement and `E8` call-target decoding.
 - Build-identification script, platform profile templates, and automated core tests.
 
@@ -31,7 +31,7 @@ This old example pattern is **not a verified MW4 signature**. Call resolution re
 
 ## Get the camo signatures
 
-[Steam candidate signatures and review](docs/STEAM_CANDIDATE_REVIEW.md) are now recorded. Build identity, actual refresh bytes, model layout, and the material-override prototype still need verification.
+[Review of the new Steam analysis report](docs/REPORT_REVIEW_A142B0C7.md) records its build-specific findings and the payload-helper fix. The PDF contains no binary dump, so its function/layout claims remain independently unverified. The [earlier candidates](docs/STEAM_CANDIDATE_REVIEW.md) are kept separate.
 
 Start with the [easy step-by-step guide](docs/SIGNATURE_GUIDE.md) or [watch/download the 90-second illustrated video](docs/media/signature-guide.mp4). The silent video has on-screen instructions and a [text transcript](docs/VIDEO_TRANSCRIPT.md).
 
@@ -42,6 +42,6 @@ Start with the [easy step-by-step guide](docs/SIGNATURE_GUIDE.md) or [watch/down
 
 No coding is needed to collect the report, but verifying a function requires code analysis. The guide explains when to hand off to someone experienced. Signatures alone are not a finished port: model layout, refresh-field evidence, runtime integration, and testing are still needed. The JSON profiles are tracking documents, not active configuration.
 
-**Validation:** 198 core checks and 7 CLI checks passed on Linux; core checks also passed AddressSanitizer/UndefinedBehaviorSanitizer. Windows compilation, PowerShell execution, and in-game compatibility remain untested. Buffer checks do not validate arbitrary game pointers.
+**Validation:** 211 core checks passed on Linux, including AddressSanitizer/UndefinedBehaviorSanitizer; the unchanged CLI previously passed 7 checks. Windows compilation, PowerShell execution, and in-game compatibility remain untested. Buffer checks do not validate arbitrary game pointers.
 
 See [porting notes](docs/PORTING.md) for CMake commands, build-report examples, API details, and integration requirements.

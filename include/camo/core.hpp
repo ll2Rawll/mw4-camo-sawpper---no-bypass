@@ -28,8 +28,32 @@ struct ModelLayout {
 
 // Fixed 64-bit camo address, matching the x64 layout under investigation.
 // All layout and capacity checks occur before any write. Throws on invalid input.
+// Legacy pointer/flag-only operation: insufficient for the newly reported
+// 24-byte payload. It leaves other fields untouched. Prefer apply_camo_payload
+// when the full payload layout and values have been established.
 void apply_camo(MutableBytes models, std::size_t count,
                 ModelLayout layout, std::uint64_t camo_address);
+
+struct CamoPayloadLayout {
+    std::size_t stride;
+    std::size_t payload_offset;
+};
+
+// Values must come from a validated caller/initializer; their game semantics
+// are not established by this library. No implicit mode/extra defaults.
+struct CamoPayload {
+    std::uint64_t camo_address;
+    std::uint8_t mode;
+    std::uint64_t extra;
+};
+
+// Serializes a complete 24-byte little-endian payload: pointer at +0, enabled
+// byte at +8 (1), mode at +9, zeroed reserved bytes +10..+15, extra at +16.
+// Does not memcpy the C++ struct (whose padding is implementation-dependent).
+// Caller must verify that all 24 bytes belong to this payload on its build.
+// All checks precede writes; this is not atomic or thread-safe.
+void apply_camo_payload(MutableBytes models, std::size_t count,
+                        CamoPayloadLayout layout, CamoPayload payload);
 void request_refresh(MutableBytes cg, std::size_t field_offset);
 
 // Call from one owning game thread. IDs are caller-provided, not game-validated.
