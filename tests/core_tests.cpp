@@ -1,4 +1,5 @@
 #include "camo/core.hpp"
+#include "camo/catalog.hpp"
 
 #include <algorithm>
 #include <array>
@@ -139,6 +140,49 @@ void cycle_tests() {
     rejects([] { camo::CamoCycle empty({}); }, "Empty cycle rejected");
     rejects([] { camo::CamoCycle negative({-1}); }, "Negative camo ID rejected");
 }
+struct TestCatalog {
+    std::array<camo::CamoAsset, 6> assets{};
+    unsigned reads = 0;
+};
+bool read_catalog(void* context, std::uint32_t id, camo::CamoAsset& output) {
+    auto& catalog = *static_cast<TestCatalog*>(context);
+    ++catalog.reads;
+    if (id >= catalog.assets.size()) return false;
+    output = catalog.assets[id];
+    return true;
+}
+void catalog_tests() {
+    TestCatalog table;
+    table.assets[0] = {0x1000, 123}; // Reserved even if populated.
+    table.assets[1] = {0x2000, camo::default_camo_hash};
+    table.assets[2] = {0, 456}; // Hole.
+    table.assets[3] = {0x3000, 789};
+    table.assets[4] = {0x4000, camo::default_camo_hash | (1ULL << 63)};
+    table.assets[5] = {0x5000, 987};
+    check(camo::next_loaded_camo(6, 0, read_catalog, &table).id == 3, "Cycle skips reserved/default/hole slots");
+    check(camo::next_loaded_camo(6, 3, read_catalog, &table).id == 5, "Cycle masks sentinel high bit");
+    check(camo::next_loaded_camo(6, 5, read_catalog, &table).id == 3, "Loaded catalog wraps");
+    check(camo::next_loaded_camo(6, 999, read_catalog, &table).id == 3, "Outdated selection restarts scan");
+    check(camo::find_loaded_camo(6, 5, read_catalog, &table).address == 0x5000, "Explicit selection returns loaded asset");
+    check(camo::find_loaded_camo(6, 0, read_catalog, &table).address == 0, "Reserved ID rejected");
+    check(camo::find_loaded_camo(6, 6, read_catalog, &table).address == 0, "ID at count rejected");
+    check(camo::find_loaded_camo(6, 4, read_catalog, &table).address == 0, "Explicit sentinel rejected");
+    check(camo::find_loaded_camo(6, 2, read_catalog, &table).address == 0, "Null asset rejected");
+    table.assets[5] = {};
+    check(camo::find_loaded_camo(6, 5, read_catalog, &table).address == 0, "Asset disappearance is rechecked");
+    check(camo::next_loaded_camo(6, 3, read_catalog, &table).id == 3, "Single remaining camo wraps to itself");
+    table.assets[3] = {};
+    table.reads = 0;
+    check(camo::next_loaded_camo(6, 0, read_catalog, &table).address == 0 && table.reads == 5,
+          "Empty catalog terminates after one bounded pass");
+    table.reads = 0;
+    check(camo::next_loaded_camo(0, 0, read_catalog, &table).address == 0, "Unloaded catalog rejected");
+    check(camo::next_loaded_camo(1, 0, read_catalog, &table).address == 0, "Only reserved slot rejected");
+    check(camo::next_loaded_camo(8192, 0, read_catalog, &table).address == 0, "Count above reported capacity rejected");
+    check(table.reads == 0, "Bad counts never access table");
+    check(camo::next_loaded_camo(6, 0, nullptr, nullptr).address == 0, "Missing accessor rejected");
+    check(camo::find_loaded_camo(7, 6, read_catalog, &table).address == 0, "Accessor read failure rejected");
+}
 }
 
 int main() {
@@ -147,6 +191,7 @@ int main() {
         override_tests();
         payload_tests();
         cycle_tests();
+        catalog_tests();
         std::cout << "Passed " << checks << " checks (synthetic buffers; no game compatibility claim).\n";
         return 0;
     } catch (const std::exception& error) {

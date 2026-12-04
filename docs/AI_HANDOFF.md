@@ -37,7 +37,8 @@ I am a beginner. Give me one concrete step at a time and explain unfamiliar term
    resolution, function/caller excerpts, and the reasoning behind each finding.
 7. Compare the findings with the repository's missing integration requirements.
    Explain what still needs implementing and testing. Changing the JSON profiles
-   does not make the current project operate inside the game.
+   does not activate the optional Windows runtime. Read docs/WINDOWS_RUNTIME.md
+   for its implemented scope and outstanding validation.
 
 Do not fabricate signatures, camo IDs, field offsets, successful tests, or access
 to my computer. Do not label a unique byte match as proof of a function's role.

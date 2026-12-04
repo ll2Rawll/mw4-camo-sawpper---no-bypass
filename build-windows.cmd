@@ -8,9 +8,9 @@ if errorlevel 1 (
 )
 if not exist build mkdir build
 pushd build
-cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /I..\include ..\src\core.cpp ..\src\inspect.cpp /Fe:camo_inspect.exe
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /I..\include ..\src\core.cpp ..\src\catalog.cpp ..\src\inspect.cpp /Fe:camo_inspect.exe
 if errorlevel 1 goto failed
-cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /I..\include ..\src\core.cpp ..\tests\core_tests.cpp /Fe:camo_tests.exe
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /I..\include ..\src\core.cpp ..\src\catalog.cpp ..\tests\core_tests.cpp /Fe:camo_tests.exe
 if errorlevel 1 goto failed
 camo_tests.exe
 if errorlevel 1 goto failed

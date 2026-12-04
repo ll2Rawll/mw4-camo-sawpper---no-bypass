@@ -60,11 +60,23 @@
   },
   "verifiedRefreshField": null,
   "verifiedCamoIds": null,
-  "runtimeIntegration": false,
+  "runtimeIntegration": true,
   "notes": [
     "Evidence record only; not loaded by the program.",
     "Reported uniqueness counts were not reproduced here.",
     "The earlier Steam candidate addresses belong to an unidentified build and must not be mixed with this report.",
-    "Runtime refresh, object resolution, and in-game compatibility remain unresolved."
-  ]
+    "Immediate refresh, enclosing cg_t resolution, native Windows execution, and in-game compatibility remain unresolved."
+  ],
+  "supplement": {
+    "sha256": "fb4f2d5c427dcc9f6797fc7254f4a2183bb34f1b2b6e25b854f2c436768bfe94",
+    "associationWithBuild": "inferred from follow-up; supplement does not repeat executable hash",
+    "reportedAssetType": "0x71",
+    "reportedCapacity": 8191,
+    "reportedDefaultHash": "0x7E0137D62354ADF9",
+    "reportedFilterCountOffset": 65,
+    "reportedFilterPointerOffset": 72
+  },
+  "runtimeVerified": false,
+  "runtimeTarget": "camo_runtime (optional Windows x64 DLL)",
+  "runtimeScope": "Natural rebuilds through two report-derived weapon-builder call sites; requires a host; immediate refresh absent"
 }

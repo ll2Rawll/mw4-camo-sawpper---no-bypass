@@ -159,9 +159,10 @@ You can submit a partial report. Write **unknown** for missing values. A build
 report alone identifies the executable; it cannot establish the missing functions.
 
 After review, verified findings can inform a build-specific integration. Editing
-the profile JSON does not activate anything: the current program does not load
-those profiles, install hooks, or change camos inside MW4. Runtime implementation
-and validation are separate work after the evidence is established.
+the profile JSON does not activate anything: the offline program does not load
+those profiles or install hooks. The optional [Windows runtime](WINDOWS_RUNTIME.md)
+has one explicit report-derived build binding; it still requires host integration
+and in-game validation. Finding a signature alone does not establish compatibility.
 
 ## Quick troubleshooting
 

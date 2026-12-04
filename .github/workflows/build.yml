@@ -1,0 +1,44 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test portable code
+        run: bash build.sh
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure experimental runtime
+        run: cmake -S . -B build-runtime -A x64 -DCAMO_BUILD_WINDOWS_RUNTIME=ON -DBUILD_SHARED_LIBS=OFF
+      - name: Build
+        run: cmake --build build-runtime --config Release --parallel 2
+      - name: Test core and unrelated-host rejection
+        run: ctest --test-dir build-runtime -C Release --output-on-failure
+      - name: Upload experimental runtime and host API
+        uses: actions/upload-artifact@v4
+        with:
+          name: camo-runtime-windows-x64-experimental
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            build-runtime/Release/camo_runtime.dll
+            build-runtime/Release/camo_runtime.lib
+            build-runtime/Release/camo_runtime_guard.exe
+            include/camo/runtime_api.hpp
+            docs/WINDOWS_RUNTIME.md
+            THIRD_PARTY_NOTICES.txt

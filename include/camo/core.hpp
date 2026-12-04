@@ -43,6 +43,8 @@ struct CamoPayloadLayout {
 // are not established by this library. No implicit mode/extra defaults.
 struct CamoPayload {
     std::uint64_t camo_address;
+    // Supplemental report identifies these as numFilterModels and XModel**.
+    // Names retained for source compatibility with the first report's API.
     std::uint8_t mode;
     std::uint64_t extra;
 };

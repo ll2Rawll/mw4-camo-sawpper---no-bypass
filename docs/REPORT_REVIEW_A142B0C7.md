@@ -1,5 +1,10 @@
 # Review of the Steam analysis report (A142B0C7)
 
+**Follow-up:** the [supplement](SUPPLEMENT_REVIEW.md) clarifies loaded-ID selection
+and the filter fields. An [experimental natural-rebuild DLL](WINDOWS_RUNTIME.md)
+is now implemented. The review below records the first report's findings and gaps
+at that stage; it is not a claim that the runtime has been tested in-game.
+
 The repository owner supplied a 17-page PDF titled **MW4 (cod.exe, Steam) Offline
 Camo Porting & Signature Report**. The attachment contains no embedded binary
 and no download links. It is a report of another analysis session, not the game

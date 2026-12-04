@@ -1,18 +1,20 @@
-# MW4 camo port project — integration pending
+# MW4 camo port project — experimental integration
 
 New to disassembly? Start with the [beginner signature guide](SIGNATURE_GUIDE.md),
 [illustrated video](media/signature-guide.mp4), and [AI handoff prompt](AI_HANDOFF.md).
 
-Buildable C++17 code for the camo method supplied in the conversation. **This is
-not a working in-game MW4 mod.** The reusable code and offline inspector work;
+Buildable C++17 code for the camo method supplied in the conversation. An optional
+[experimental Windows runtime](WINDOWS_RUNTIME.md) now implements the natural-rebuild
+path. **In-game behavior remains unverified.** The reusable code and offline inspector work;
 MW4 function signatures, calling conventions, object lifetimes, model layout,
 and refresh field have not been independently established. A [Steam analysis
 report](REPORT_REVIEW_A142B0C7.md) supplies excerpts and claims, but no binary or
 IDA database was attached. Steam and Xbox PC remain unverified.
 
-There is no injected DLL, installed hook, live-process access, or automatic game
-detection in this project. The profile JSON files are tracking documents, not
-runtime configuration. Nothing in this project changes an installed game.
+The default build is the offline tool. The optional runtime installs a hook only
+after its host calls initialization and the exact Steam file/code checks pass.
+It includes no loader or UI. The profile JSON files are tracking documents, not
+runtime configuration. See its documentation for scope and lifecycle requirements.
 
 ## Build on Windows
 
@@ -24,10 +26,10 @@ build-windows.cmd
 ```
 
 This builds `build\camo_inspect.exe`, builds `build\camo_tests.exe`, and runs
-the tests. Windows compilation is provided but has not been tested on this
-Linux development machine.
+the tests. The full CMake project was cross-compiled for Windows x64 on Linux;
+see the repository's Build and test Actions workflow for native Windows results.
 
-Alternatively, with CMake 3.16+ and a C++17 compiler:
+Alternatively, with CMake 3.20+ and a C++17 compiler:
 
 ```powershell
 cmake -S . -B build -A x64
@@ -52,6 +54,8 @@ beyond a C++17 compiler. CMake also builds the reusable `camo_core` library.
   thread when selection changes; no forced per-frame refresh is implemented.
 - `CamoCycle`: cycles a caller-supplied list of IDs, including wraparound.
   No MW4 camo IDs are assumed or provided.
+- `find_loaded_camo` / `next_loaded_camo`: select from caller-supplied current
+  asset data, skipping holes and the reported none/default hash with bounded scans.
 - Pattern parser and unique-match scanner, little-endian signed displacement
   reader, and `E8 rel32` call-target decoder.
 - Tests for bounds, overflow counts, aliasing/alignment, unchanged surrounding
@@ -103,8 +107,9 @@ For each supported executable build, inspect the relevant code to establish:
    bounds. The report claims `80/56/64` plus fields at +65 and +72, but these
    remain report-derived assumptions in our synthetic tests.
 3. Refresh field offset, correct enclosing object, its lifetime, and valid thread.
-4. Hook installation/removal and a valid original-function trampoline. Forward
-   the original arguments once even when the override is disabled or rejected.
+4. Validate the experimental hook and original-function trampoline. It forwards
+   the original arguments once even when the override is disabled or rejected;
+   shutdown disables it while retaining its code until process exit.
 5. In-game checks for both builds: disabled behavior, valid/invalid camo IDs,
    viewmodel-only targeting if desired, model/weapon changes, immediate refresh,
    and teardown without dangling callbacks.
