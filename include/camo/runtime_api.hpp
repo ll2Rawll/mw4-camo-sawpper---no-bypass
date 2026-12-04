@@ -2,8 +2,8 @@
 #include <cstdint>
 
 // Windows x64 host API. The host loads the DLL normally and calls Initialize
-// outside DllMain, after normal module initialization. No loading mechanism is
-// provided here. These controls never call game functions on the caller thread.
+// outside DllMain, after normal module initialization. camo_launcher supplies a
+// loading path. These controls never call game functions on the caller thread.
 #if defined(CAMO_RUNTIME_EXPORTS)
 #define CAMO_API extern "C" __declspec(dllexport)
 #elif defined(_WIN32)
@@ -28,3 +28,9 @@ CAMO_API std::uint32_t CamoGetStatus();
 CAMO_API std::uint32_t CamoGetSelectedId();
 CAMO_API std::uint32_t CamoGetLoadedCount();
 CAMO_API std::uint64_t CamoGetAppliedRebuildCount();
+CAMO_API std::uint32_t CamoGetPendingAction();
+#if defined(_WIN32)
+// DWORD-compatible thread entry: initialize, open/reopen the controls, return
+// runtime status (12 = window error, 13 = startup pending). Never call in DllMain.
+CAMO_API std::uint32_t __stdcall CamoOpenPlayerInterface(void* reserved);
+#endif

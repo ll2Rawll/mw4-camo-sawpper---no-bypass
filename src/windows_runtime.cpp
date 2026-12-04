@@ -1,7 +1,7 @@
 // Experimental Steam A142B0C7 natural-rebuild integration. Report-derived,
 // not verified in-game. There is no forced refresh or protected-pointer access.
 #include <windows.h>
-#include <bcrypt.h>
+#include "camo/windows_support.hpp"
 #include <MinHook.h>
 #include <array>
 #include <atomic>
@@ -25,7 +25,6 @@ constexpr std::uintptr_t lookup_rva = 0x02b22a90;
 constexpr std::uintptr_t caller_rva = 0x06e8d820;
 constexpr std::uintptr_t override_rva = 0x0b0e4990;
 constexpr std::array<std::uintptr_t, 2> builder_calls{0x05ecbd71, 0x0642b7b8};
-constexpr char expected_hash[] = "a142b0c7f3caf01f845e0c011dbf14f8224b612602f513966ae39278b909ad77";
 constexpr char lookup_pattern[] = "85 C9 74 0B 3B 0D ? ? ? ? 72 09 31 C0 C3 8B 0D ? ? ? ? 48 8B 05 ? ? ? ? 89 C9 48 8B 04 C8 C3";
 constexpr char caller_pattern[] = "56 48 83 EC 20 48 8B 42 08 48 C1 E8 15 66 25 FF 1F 74 24 0F B7 C0 48 89 CE 89 C1 E8 ? ? ? ? 48 83 C6 10 8B 90 50 01 00 00";
 constexpr char override_pattern[] = "41 57 41 56 41 54 56 57 55 53 48 83 EC 20 44 89 C3 48 89 D7 48 89 CE 48 8B 05 ? ? ? ? 80 78 28 01 75 2E 48 85 FF 74 59 85 DB 74 55 89 D8 48 C1 E0 04 48 8D 04 80 31 C9";
@@ -89,59 +88,12 @@ bool expected_call(std::uintptr_t rva, std::uintptr_t target_rva) {
         relative_target(module_base + rva, 1, 5) == module_base + target_rva;
 }
 
-struct HashHandles {
-    HANDLE file = INVALID_HANDLE_VALUE;
-    BCRYPT_ALG_HANDLE algorithm = nullptr;
-    BCRYPT_HASH_HANDLE hash = nullptr;
-    std::vector<unsigned char> object;
-    ~HashHandles() {
-        if (hash) BCryptDestroyHash(hash);
-        if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
-        if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
-    }
-};
 Status verify_file_hash() {
-    std::array<wchar_t, 32768> path{};
-    const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
-    if (length == 0 || length >= path.size()) return Status::file_error;
-    HashHandles handles;
-    handles.file = CreateFileW(path.data(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (handles.file == INVALID_HANDLE_VALUE) return Status::file_error;
-    if (BCryptOpenAlgorithmProvider(&handles.algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0)
+    bool matches = false;
+    const auto path = camo::win::module_path();
+    if (path.empty() || !camo::win::file_hash_matches(path, camo::win::steam_sha256, matches))
         return Status::file_error;
-    DWORD object_size = 0, returned = 0;
-    if (BCryptGetProperty(handles.algorithm, BCRYPT_OBJECT_LENGTH,
-                          reinterpret_cast<PUCHAR>(&object_size), sizeof(object_size), &returned, 0) < 0)
-        return Status::file_error;
-    handles.object.resize(object_size);
-    if (BCryptCreateHash(handles.algorithm, &handles.hash, handles.object.data(), object_size, nullptr, 0, 0) < 0)
-        return Status::file_error;
-    Status result = Status::ready;
-    std::array<unsigned char, 65536> buffer{};
-    DWORD bytes = 0;
-    for (;;) {
-        if (!ReadFile(handles.file, buffer.data(), static_cast<DWORD>(buffer.size()), &bytes, nullptr)) {
-            result = Status::file_error;
-            break;
-        }
-        if (bytes == 0) break;
-        if (BCryptHashData(handles.hash, buffer.data(), bytes, 0) < 0) {
-            result = Status::file_error;
-            break;
-        }
-    }
-    std::array<unsigned char, 32> digest{};
-    if (result == Status::ready && BCryptFinishHash(handles.hash, digest.data(), static_cast<ULONG>(digest.size()), 0) < 0)
-        result = Status::file_error;
-    BCryptDestroyHash(handles.hash);
-    handles.hash = nullptr;
-    if (result != Status::ready) return result;
-    constexpr char hex[] = "0123456789abcdef";
-    for (std::size_t i = 0; i < digest.size(); ++i)
-        if (hex[digest[i] >> 4] != expected_hash[i * 2] || hex[digest[i] & 15] != expected_hash[i * 2 + 1])
-            return Status::wrong_build;
-    return Status::ready;
+    return matches ? Status::ready : Status::wrong_build;
 }
 bool writable(std::uintptr_t address, std::size_t length) {
     if (!address || length > std::numeric_limits<std::uintptr_t>::max() - address) return false;
@@ -315,3 +267,5 @@ CAMO_API std::uint32_t CamoGetStatus() { return status.load(); }
 CAMO_API std::uint32_t CamoGetSelectedId() { return selected_id.load(); }
 CAMO_API std::uint32_t CamoGetLoadedCount() { return loaded_count.load(); }
 CAMO_API std::uint64_t CamoGetAppliedRebuildCount() { return applied.load(); }
+
+CAMO_API std::uint32_t CamoGetPendingAction() { return static_cast<std::uint32_t>(command.load() >> 32); }

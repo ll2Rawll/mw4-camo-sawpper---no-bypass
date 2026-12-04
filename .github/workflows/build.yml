@@ -27,8 +27,31 @@ jobs:
         run: cmake -S . -B build-runtime -A x64 -DCAMO_BUILD_WINDOWS_RUNTIME=ON -DBUILD_SHARED_LIBS=OFF
       - name: Build
         run: cmake --build build-runtime --config Release --parallel 2
-      - name: Test core and unrelated-host rejection
+      - name: Test core, controls, loading fixtures, and unrelated-host rejection
         run: ctest --test-dir build-runtime -C Release --output-on-failure
+      - name: Package the player launcher
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release-package | Out-Null
+          Copy-Item build-runtime/Release/camo_launcher.exe, build-runtime/Release/camo_runtime.dll -Destination release-package
+          Copy-Item docs/PLAYER_GUIDE.md release-package/README.md
+          Copy-Item THIRD_PARTY_NOTICES.txt release-package/
+          Set-Content release-package/BUILD-INFO.txt "Source commit: $env:GITHUB_SHA`nTarget: Windows x64`nConfiguration: Release`nIn-game behavior: unverified"
+      - name: Upload player package
+        uses: actions/upload-artifact@v4
+        with:
+          name: camo-player-windows-x64-experimental
+          retention-days: 30
+          if-no-files-found: error
+          path: release-package/
+      - name: Upload control-window preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: player-controls-preview
+          retention-days: 30
+          if-no-files-found: ignore
+          path: build-runtime/player-controls.bmp
       - name: Upload experimental runtime and host API
         uses: actions/upload-artifact@v4
         with:

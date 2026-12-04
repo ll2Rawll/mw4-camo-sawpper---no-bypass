@@ -2,12 +2,19 @@
 
 C++17 camo toolkit and experimental Steam runtime by [ll2Rawll](https://github.com/ll2Rawll).
 
-**Status: experimental implementation; in-game behavior unverified.** The optional Windows DLL applies a selected loaded camo during reported weapon-rebuild callbacks on one exact Steam build. It requires an in-process host; no loader, UI, immediate refresh, Xbox runtime, or anti-cheat bypass is included.
+**Status: experimental; in-game behavior unverified.** A Windows launcher now loads the DLL and opens a separate camo-control window for one exact Steam build. It includes Apply ID, Next loaded, Disable, status feedback, and a preview mode. Immediate refresh, Xbox runtime support, global hotkeys, and an in-game graphics overlay are not included.
+
+## For players
+
+Download the player ZIP from [Releases](https://github.com/ll2Rawll/mw4-camo-sawpper---no-bypass/releases), extract it, and keep `camo_launcher.exe` beside `camo_runtime.dll`. Start the supported Steam game, run the launcher, select `cod.exe`, and click **Open camo controls**. Use Alt+Tab to reach the control window.
+
+Choose **Next loaded**, or enter a numeric ID and click **Apply ID**. Requests wait for a qualifying weapon rebuild. **Preview interface** demonstrates the controls without loading into the game. Read the [player guide](docs/PLAYER_GUIDE.md) for the exact build, requirements, and status messages.
 
 ## Included
 
 - Camo-ID cycling with wraparound.
 - Loaded-ID selection that skips holes and the reported default camo.
+- Windows launcher, separate player controls, and an explicitly labeled offline UI preview.
 - Complete 24-byte camo-payload writes with explicit mode/extra values, plus bounds-checked refresh writes.
 - Offline signature scanning that rejects missing or ambiguous matches, plus signed displacement and `E8` call-target decoding.
 - Build-identification script, platform profile templates, and automated core tests.
@@ -22,7 +29,7 @@ build-windows.cmd
 
 **Linux/macOS:** run `bash build.sh` with a C++17 compiler installed. Both scripts build `camo_inspect` and run `camo_tests`; outputs go in `build/`. A CMake project is also included.
 
-**Experimental Windows DLL:** follow [runtime build and host API instructions](docs/WINDOWS_RUNTIME.md). It is opt-in, requires the exact reported executable hash, and refuses initialization if the expected code differs. Selection requests take effect only on a qualifying natural rebuild; it does not repeatedly apply overrides to an existing DObj.
+**Experimental Windows launcher/DLL:** follow [runtime build and host API instructions](docs/WINDOWS_RUNTIME.md). The CMake runtime option builds both. The launcher requires the exact reported executable hash; the DLL also verifies the expected code. Normal Windows process access must be available. There is no anti-cheat bypass or privilege escalation.
 
 ## Offline inspector
 

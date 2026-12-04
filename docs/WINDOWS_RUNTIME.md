@@ -12,11 +12,13 @@ the two reported weapon-builder call sites invokes the material-override functio
 The original function is always forwarded once with its original arguments.
 It does not force a rebuild or call the override repeatedly on an existing DObj.
 
-**This is an experimental DLL with a host API, not a standalone application.**
-The project does not include a mechanism for loading it into the game or a UI.
-A host must load it using normal Windows DLL loading, call its exported functions,
-and observe the lifecycle below. Loading mechanisms and anti-cheat bypasses are
-not implemented. Source/build success is not evidence of in-game compatibility.
+**The project now includes `camo_launcher.exe` and a player-control window.**
+See the [player guide](PLAYER_GUIDE.md) for normal use. The launcher checks the
+game build, uses conventional Windows LoadLibraryW loading, and invokes the
+exported `CamoOpenPlayerInterface` bootstrap. The controls run on their own thread
+inside the target process, in a separate native window rather than a render overlay.
+Process-access failures are reported without escalation or bypass. Source/build
+success is not evidence of in-game compatibility.
 
 ## Build on Windows
 
@@ -29,7 +31,8 @@ cmake --build build-runtime --config Release
 ctest --test-dir build-runtime -C Release --output-on-failure
 ```
 
-The DLL is `build-runtime\Release\camo_runtime.dll`. The CMake build downloads
+The DLL and launcher are `build-runtime\Release\camo_runtime.dll` and
+`build-runtime\Release\camo_launcher.exe`. The CMake build downloads
 MinHook at pinned commit `c3fcafdc10146beb5919319d0683e44e3c30d537` (v1.3.4).
 An internet connection is needed for that first dependency fetch. Keep
 [THIRD_PARTY_NOTICES.txt](../THIRD_PARTY_NOTICES.txt) with any binary distribution.
@@ -42,10 +45,17 @@ run publishes the `camo-runtime-windows-x64-experimental` artifact for 30 days.
 It contains the DLL, import library, guard-test executable, API header, runtime
 guide, and third-party notices. These checks do not run the game.
 
+The additional `camo-player-windows-x64-experimental` artifact contains the
+launcher, DLL, player guide, build information, and notices. A fixture suite
+tests loading and export invocation in a harmless child process, Unicode DLL
+paths, reuse of an already loaded DLL, missing files/exports, the build guard,
+and UI input/status behavior. The preview screenshot uses simulated data.
+
 ## Host lifecycle and controls
 
 The API is in [runtime_api.hpp](../include/camo/runtime_api.hpp). Use it from an
-existing in-process host that has loaded this DLL; do not call initialization or
+existing in-process host that has loaded this DLL; the included launcher is
+another entry path. Do not call initialization or
 shutdown from `DllMain` or while holding loader-lock-sensitive callbacks.
 
 1. Call `CamoInitialize()` after normal module initialization. Return **0** means
@@ -76,6 +86,19 @@ a selection again after the catalog is loaded.
 the last observed table count, not the number of usable non-default entries.
 `CamoGetAppliedRebuildCount()` counts payload-write batches, not verified visual
 changes. Names are not enumerated by this implementation; it exposes numeric IDs.
+`CamoGetPendingAction()` reports 0 (none), 1 (select ID), 2 (next), or 3 (disable).
+
+`CamoOpenPlayerInterface(nullptr)` is a DWORD-compatible Windows thread entry.
+It initializes the runtime, then starts or reopens its control window. Return 0
+means the window was opened or a reopen was requested; 12 means window creation
+failed and 13 means startup is still pending. Other errors are the existing
+runtime codes. It does no work from DllMain. The launcher uses an absolute DLL
+path beside its EXE, resolves the Windows loader's owning module in the target
+to account for ASLR/forwarded exports, and finds the remote HMODULE using module
+enumeration rather than truncating it to a 32-bit thread exit value. A timeout
+does not cancel a remote thread; a pending path allocation is retained until
+process exit so that thread cannot read freed memory. The DLL remains loaded
+for the game session. Replacing it requires a game restart.
 
 ## Status codes
 
@@ -93,6 +116,8 @@ changes. Names are not enumerated by this implementation; it exposes numeric IDs
 | 9 | Requested/previous ID is missing, default, or unreadable. |
 | 10 | Model buffer/count failed validation, or a C++ payload error occurred. |
 | 11 | Shutdown completed. The DLL cannot restart in this process. |
+| 12 | Player control window could not be created (bootstrap result). |
+| 13 | Player control startup is still pending (bootstrap result). |
 
 `CamoGetStatus()` returns the last status; status can change when a callback runs.
 

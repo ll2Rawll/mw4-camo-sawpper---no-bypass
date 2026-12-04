@@ -13,7 +13,8 @@ IDA database was attached. Steam and Xbox PC remain unverified.
 
 The default build is the offline tool. The optional runtime installs a hook only
 after its host calls initialization and the exact Steam file/code checks pass.
-It includes no loader or UI. The profile JSON files are tracking documents, not
+The player launcher supplies conventional Windows DLL loading and a separate
+control window; see the [player guide](PLAYER_GUIDE.md). The profile JSON files are tracking documents, not
 runtime configuration. See its documentation for scope and lifecycle requirements.
 
 ## Build on Windows
