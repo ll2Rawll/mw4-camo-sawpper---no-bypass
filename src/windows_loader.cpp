@@ -1,5 +1,7 @@
 #include "camo/windows_loader.hpp"
 #include <tlhelp32.h>
+#include <psapi.h>
+#include <array>
 #include <algorithm>
 
 namespace camo::win {
@@ -22,16 +24,25 @@ bool same_file(const std::wstring& left, const std::wstring& right) {
         ia.dwVolumeSerialNumber == ib.dwVolumeSerialNumber &&
         ia.nFileIndexHigh == ib.nFileIndexHigh && ia.nFileIndexLow == ib.nFileIndexLow;
 }
-struct Module { std::uintptr_t base = 0; DWORD size = 0; std::wstring path; };
-Module remote_module(DWORD pid, const std::wstring& name) {
+struct Module { std::uintptr_t base = 0; DWORD size = 0; std::wstring path; DWORD error = 0; };
+Module remote_module(HANDLE process, DWORD pid, const std::wstring& name) {
     Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid));
-    if (snapshot.value == INVALID_HANDLE_VALUE) return {};
+    if (snapshot.value == INVALID_HANDLE_VALUE) return {0, 0, {}, GetLastError()};
     MODULEENTRY32W item{};
     item.dwSize = sizeof(item);
     if (Module32FirstW(snapshot.value, &item)) do {
-        if (_wcsicmp(item.szModule, name.c_str()) == 0)
-            return {reinterpret_cast<std::uintptr_t>(item.modBaseAddr), item.modBaseSize, item.szExePath};
+        if (_wcsicmp(item.szModule, name.c_str()) == 0) {
+            // Toolhelp's szExePath can contain a lossy ANSI conversion even in
+            // MODULEENTRY32W. Query the full Unicode path through PSAPI instead.
+            std::array<wchar_t, 32768> path{};
+            const auto length = GetModuleFileNameExW(process, item.hModule, path.data(), static_cast<DWORD>(path.size()));
+            if (!length) return {0, 0, {}, GetLastError()};
+            if (length >= path.size()) return {0, 0, {}, ERROR_INSUFFICIENT_BUFFER};
+            return {reinterpret_cast<std::uintptr_t>(item.modBaseAddr), item.modBaseSize, std::wstring(path.data(), length), 0};
+        }
     } while (Module32NextW(snapshot.value, &item));
+    const auto error = GetLastError();
+    if (error != ERROR_NO_MORE_FILES) return {0, 0, {}, error};
     return {};
 }
 bool read_remote(HANDLE process, std::uintptr_t address, void* data, std::size_t size) {
@@ -68,7 +79,8 @@ LoadResult load_component(HANDLE process, DWORD pid, const std::wstring& dll,
         return failure(ERROR_PROC_NOT_FOUND, L"The runtime entry point is missing or forwarded");
     const auto rva = address - local_base;
     const auto dll_path = module_path(image.module);
-    Module remote = remote_module(pid, basename(dll_path));
+    Module remote = remote_module(process, pid, basename(dll_path));
+    if (remote.error) return failure(remote.error, L"Cannot inspect the target's loaded modules");
     if (remote.base && !same_file(remote.path, dll_path))
         return {ERROR_ALREADY_EXISTS, 0, true, L"A different DLL path is already loaded: " + remote.path + L"\nExpected: " + dll_path + L"\nRestart the game before loading this package."};
     if (!remote.base) {
@@ -77,7 +89,8 @@ LoadResult load_component(HANDLE process, DWORD pid, const std::wstring& dll,
         if (!load || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                 reinterpret_cast<LPCWSTR>(load), &owner)) return failure(GetLastError(), L"Cannot resolve the Windows loader");
         const auto owner_path = module_path(owner);
-        const auto remote_owner = remote_module(pid, basename(owner_path));
+        const auto remote_owner = remote_module(process, pid, basename(owner_path));
+        if (remote_owner.error) return failure(remote_owner.error, L"Cannot inspect the target Windows loader");
         if (!remote_owner.base || !same_file(owner_path, remote_owner.path))
             return failure(ERROR_MOD_NOT_FOUND, L"The target Windows loader does not match");
         const auto loader_rva = reinterpret_cast<std::uintptr_t>(load) - reinterpret_cast<std::uintptr_t>(owner);
@@ -107,7 +120,8 @@ LoadResult load_component(HANDLE process, DWORD pid, const std::wstring& dll,
         }
         VirtualFreeEx(process, path, 0, MEM_RELEASE);
         // A thread exit code is only 32 bits. Never treat it as an x64 HMODULE.
-        remote = remote_module(pid, basename(dll_path));
+        remote = remote_module(process, pid, basename(dll_path));
+        if (remote.error) return failure(remote.error, L"Cannot verify the loaded DLL");
         if (!remote.base) return failure(ERROR_DLL_INIT_FAILED, L"The DLL did not load; check its x64 Visual C++ runtime dependencies");
     }
     if (!same_file(remote.path, dll_path))

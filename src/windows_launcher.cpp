@@ -13,7 +13,10 @@ bool busy = false;
 bool startup_timed_out = false;
 std::uint32_t preview_id = 0, preview_status = 7;
 std::uint64_t preview_batches = 0;
-bool demo_select(std::uint32_t id) { preview_id = id; preview_status = 0; ++preview_batches; return true; }
+bool demo_select(std::uint32_t id) {
+    if (id < 1 || id > 5) { preview_id = 0; preview_status = 9; return true; }
+    preview_id = id; preview_status = 0; ++preview_batches; return true;
+}
 bool demo_next() { return demo_select(preview_id >= 5 ? 1 : preview_id + 1); }
 void demo_disable() { preview_id = 0; preview_status = 7; }
 std::uint32_t demo_status() { return preview_status; }
