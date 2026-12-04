@@ -1,0 +1,70 @@
+name: Publish v0.1.0-alpha.1
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-v0.1.0-alpha.1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'll2Rawll/mw4-camo-sawpper---no-bypass' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify the tested source and existing draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/47419264212" > run.json
+          jq -e '.status == "completed" and .conclusion == "success" and .head_sha == "b794a12395acc55d06c6e15de644c36a0b46ff33"' run.json
+          gh api "repos/$GH_REPO/releases/469688778" > release.json
+          jq -e '.draft == true and .prerelease == true and .tag_name == "v0.1.0-alpha.1" and .target_commitish == "b794a12395acc55d06c6e15de644c36a0b46ff33"' release.json
+
+      - name: Download and verify the original Windows artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets extracted
+          gh api "repos/$GH_REPO/actions/artifacts/15885880711/zip" > assets/mw4-camo-runtime-v0.1.0-alpha.1-windows-x64.zip
+          printf '%s\n' '2668e73bd6755f476548cb74061c57815c29ccaa86ecd06156d78fe87380894c  assets/mw4-camo-runtime-v0.1.0-alpha.1-windows-x64.zip' | sha256sum --check
+          unzip -q assets/mw4-camo-runtime-v0.1.0-alpha.1-windows-x64.zip -d extracted
+          cp extracted/build-runtime/Release/camo_runtime.dll assets/camo_runtime.dll
+          cp extracted/THIRD_PARTY_NOTICES.txt assets/THIRD_PARTY_NOTICES.txt
+          printf '%s\n' '905cccb596d7c0b51c121db98cd4a57a7b636b83c34b7a920ceb4615f77ff937  assets/camo_runtime.dll' | sha256sum --check
+          cd assets
+          sha256sum camo_runtime.dll mw4-camo-runtime-v0.1.0-alpha.1-windows-x64.zip THIRD_PARTY_NOTICES.txt > SHA256SUMS.txt
+
+      - name: Attach files and verify uploaded checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload v0.1.0-alpha.1 assets/camo_runtime.dll assets/mw4-camo-runtime-v0.1.0-alpha.1-windows-x64.zip assets/SHA256SUMS.txt assets/THIRD_PARTY_NOTICES.txt --clobber
+          gh api "repos/$GH_REPO/releases/469688778/assets" > uploaded.json
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          uploaded = {item['name']: item for item in json.loads(Path('uploaded.json').read_text())}
+          for path in Path('assets').iterdir():
+              item = uploaded[path.name]
+              data = path.read_bytes()
+              assert item['state'] == 'uploaded', path.name
+              assert item['size'] == len(data), path.name
+              assert item['digest'] == 'sha256:' + hashlib.sha256(data).hexdigest(), path.name
+          print('All four uploaded assets match the expected bytes')
+          PY
+
+      - name: Publish the experimental prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release edit v0.1.0-alpha.1 --draft=false --prerelease --latest=false
+          gh release view v0.1.0-alpha.1 --json url,isDraft,isPrerelease
