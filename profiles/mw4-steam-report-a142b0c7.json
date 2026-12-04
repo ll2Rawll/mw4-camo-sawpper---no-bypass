@@ -77,6 +77,6 @@
     "reportedFilterPointerOffset": 72
   },
   "runtimeVerified": false,
-  "runtimeTarget": "camo_runtime (optional Windows x64 DLL)",
-  "runtimeScope": "Natural rebuilds through two report-derived weapon-builder call sites; requires a host; immediate refresh absent"
+  "runtimeTarget": "camo_runtime DLL plus camo_launcher player interface (optional Windows x64 build)",
+  "runtimeScope": "Natural rebuilds through two report-derived weapon-builder call sites; launcher and separate controls included; immediate refresh absent"
 }

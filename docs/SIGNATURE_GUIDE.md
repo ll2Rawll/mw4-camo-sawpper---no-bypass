@@ -161,8 +161,8 @@ report alone identifies the executable; it cannot establish the missing function
 After review, verified findings can inform a build-specific integration. Editing
 the profile JSON does not activate anything: the offline program does not load
 those profiles or install hooks. The optional [Windows runtime](WINDOWS_RUNTIME.md)
-has one explicit report-derived build binding; it still requires host integration
-and in-game validation. Finding a signature alone does not establish compatibility.
+has one explicit report-derived build binding and an included player launcher;
+it still requires in-game validation. Finding a signature alone does not establish compatibility.
 
 ## Quick troubleshooting
 

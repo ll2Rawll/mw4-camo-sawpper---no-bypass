@@ -8,6 +8,20 @@ LoadResult failure(DWORD error, const wchar_t* step, bool loaded = false) {
     return {error, 0, loaded, std::wstring(step) + L": " + error_text(error)};
 }
 std::wstring basename(const std::wstring& path) { return path.substr(path.find_last_of(L"/\\") + 1); }
+bool same_file(const std::wstring& left, const std::wstring& right) {
+    if (_wcsicmp(left.c_str(), right.c_str()) == 0) return true;
+    // GetModuleFileName/Toolhelp can report different long/short names for the
+    // same DLL. Compare file identities instead of rejecting valid aliases.
+    Handle a(CreateFileW(left.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                         nullptr, OPEN_EXISTING, 0, nullptr));
+    Handle b(CreateFileW(right.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                         nullptr, OPEN_EXISTING, 0, nullptr));
+    BY_HANDLE_FILE_INFORMATION ia{}, ib{};
+    return a.value != INVALID_HANDLE_VALUE && b.value != INVALID_HANDLE_VALUE &&
+        GetFileInformationByHandle(a.value, &ia) && GetFileInformationByHandle(b.value, &ib) &&
+        ia.dwVolumeSerialNumber == ib.dwVolumeSerialNumber &&
+        ia.nFileIndexHigh == ib.nFileIndexHigh && ia.nFileIndexLow == ib.nFileIndexLow;
+}
 struct Module { std::uintptr_t base = 0; DWORD size = 0; std::wstring path; };
 Module remote_module(DWORD pid, const std::wstring& name) {
     Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid));
@@ -55,7 +69,7 @@ LoadResult load_component(HANDLE process, DWORD pid, const std::wstring& dll,
     const auto rva = address - local_base;
     const auto dll_path = module_path(image.module);
     Module remote = remote_module(pid, basename(dll_path));
-    if (remote.base && _wcsicmp(remote.path.c_str(), dll_path.c_str()) != 0)
+    if (remote.base && !same_file(remote.path, dll_path))
         return failure(ERROR_ALREADY_EXISTS, L"Another copy of this DLL is loaded; restart the game");
     if (!remote.base) {
         const auto load = GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "LoadLibraryW");
@@ -64,7 +78,7 @@ LoadResult load_component(HANDLE process, DWORD pid, const std::wstring& dll,
                 reinterpret_cast<LPCWSTR>(load), &owner)) return failure(GetLastError(), L"Cannot resolve the Windows loader");
         const auto owner_path = module_path(owner);
         const auto remote_owner = remote_module(pid, basename(owner_path));
-        if (!remote_owner.base || _wcsicmp(owner_path.c_str(), remote_owner.path.c_str()) != 0)
+        if (!remote_owner.base || !same_file(owner_path, remote_owner.path))
             return failure(ERROR_MOD_NOT_FOUND, L"The target Windows loader does not match");
         const auto loader_rva = reinterpret_cast<std::uintptr_t>(load) - reinterpret_cast<std::uintptr_t>(owner);
         if (loader_rva >= remote_owner.size) return failure(ERROR_INVALID_ADDRESS, L"Invalid Windows loader address");
@@ -96,6 +110,8 @@ LoadResult load_component(HANDLE process, DWORD pid, const std::wstring& dll,
         remote = remote_module(pid, basename(dll_path));
         if (!remote.base) return failure(ERROR_DLL_INIT_FAILED, L"The DLL did not load; check its x64 Visual C++ runtime dependencies");
     }
+    if (!same_file(remote.path, dll_path))
+        return failure(ERROR_ALREADY_EXISTS, L"Another copy of this DLL is loaded; restart the game", true);
     IMAGE_DOS_HEADER remote_dos{};
     IMAGE_NT_HEADERS64 remote_nt{};
     if (!read_remote(process, remote.base, &remote_dos, sizeof(remote_dos)) || remote_dos.e_magic != IMAGE_DOS_SIGNATURE ||

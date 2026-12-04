@@ -114,6 +114,8 @@ void loader_tests(const std::filesystem::path& host, const std::filesystem::path
     if (result.error) std::wcerr << result.message << L"\n";
     check(result.error == 0 && result.loaded && result.component_status == 42, "load x64 fixture from Unicode path and call export");
     result = load_component(child.process.hProcess, child.process.dwProcessId, copied.wstring(), "CamoFixtureStart");
+    if (result.error || result.component_status != 42)
+        std::wcerr << L"Reuse error=" << result.error << L" status=" << result.component_status << L" " << result.message << L"\n";
     check(result.error == 0 && result.component_status == 42, "existing DLL reused");
     result = load_component(child.process.hProcess, child.process.dwProcessId, copied.wstring(), "MissingExport");
     check(result.error == ERROR_PROC_NOT_FOUND, "missing export rejected");
