@@ -11,6 +11,12 @@ void check(bool value, const char* message) {
     ++checks;
     if (!value) throw std::runtime_error(message);
 }
+void diagnose(const camo::win::LoadResult& result) {
+    const int size = WideCharToMultiByte(CP_UTF8, 0, result.message.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    std::string message(static_cast<std::size_t>(size > 0 ? size : 1), '\0');
+    if (size > 0) WideCharToMultiByte(CP_UTF8, 0, result.message.c_str(), -1, message.data(), size, nullptr, nullptr);
+    std::cerr << "Loader error=" << result.error << " status=" << result.component_status << " " << message.c_str() << '\n';
+}
 std::uint32_t selected = 0, pending = 0, state = 7, selects = 0, nexts = 0;
 std::uint64_t applied = 0;
 bool select_id(std::uint32_t id) { selected = id; pending = 1; ++selects; return true; }
@@ -111,11 +117,10 @@ void loader_tests(const std::filesystem::path& host, const std::filesystem::path
     const auto copied = folder / L"camo_loader_fixture.dll";
     std::filesystem::copy_file(fixture, copied, std::filesystem::copy_options::overwrite_existing);
     auto result = load_component(child.process.hProcess, child.process.dwProcessId, copied.wstring(), "CamoFixtureStart");
-    if (result.error) std::wcerr << result.message << L"\n";
+    if (result.error) diagnose(result);
     check(result.error == 0 && result.loaded && result.component_status == 42, "load x64 fixture from Unicode path and call export");
     result = load_component(child.process.hProcess, child.process.dwProcessId, copied.wstring(), "CamoFixtureStart");
-    if (result.error || result.component_status != 42)
-        std::wcerr << L"Reuse error=" << result.error << L" status=" << result.component_status << L" " << result.message << L"\n";
+    if (result.error || result.component_status != 42) diagnose(result);
     check(result.error == 0 && result.component_status == 42, "existing DLL reused");
     result = load_component(child.process.hProcess, child.process.dwProcessId, copied.wstring(), "MissingExport");
     check(result.error == ERROR_PROC_NOT_FOUND, "missing export rejected");

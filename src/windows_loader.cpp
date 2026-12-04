@@ -70,7 +70,7 @@ LoadResult load_component(HANDLE process, DWORD pid, const std::wstring& dll,
     const auto dll_path = module_path(image.module);
     Module remote = remote_module(pid, basename(dll_path));
     if (remote.base && !same_file(remote.path, dll_path))
-        return failure(ERROR_ALREADY_EXISTS, L"Another copy of this DLL is loaded; restart the game");
+        return {ERROR_ALREADY_EXISTS, 0, true, L"A different DLL path is already loaded: " + remote.path + L"\nExpected: " + dll_path + L"\nRestart the game before loading this package."};
     if (!remote.base) {
         const auto load = GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "LoadLibraryW");
         HMODULE owner = nullptr;
@@ -111,7 +111,7 @@ LoadResult load_component(HANDLE process, DWORD pid, const std::wstring& dll,
         if (!remote.base) return failure(ERROR_DLL_INIT_FAILED, L"The DLL did not load; check its x64 Visual C++ runtime dependencies");
     }
     if (!same_file(remote.path, dll_path))
-        return failure(ERROR_ALREADY_EXISTS, L"Another copy of this DLL is loaded; restart the game", true);
+        return {ERROR_ALREADY_EXISTS, 0, true, L"The loaded DLL path differs: " + remote.path + L"\nExpected: " + dll_path + L"\nRestart the game before loading this package."};
     IMAGE_DOS_HEADER remote_dos{};
     IMAGE_NT_HEADERS64 remote_nt{};
     if (!read_remote(process, remote.base, &remote_dos, sizeof(remote_dos)) || remote_dos.e_magic != IMAGE_DOS_SIGNATURE ||
